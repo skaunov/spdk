@@ -17,14 +17,15 @@ pub type BoxedChainBackend = Box<dyn ChainBackend + Send + Sync>;
 
 #[async_trait]
 pub trait ChainBackend {
-    fn get_block_data_for_range(
-        &self,
+    async fn get_block_data_for_range(
+        &mut self,
         range: RangeInclusive<Height>,
         dust_limit: Amount,
         with_cutthrough: bool,
     ) -> Pin<Box<dyn Stream<Item = Result<BoxedBlockData>> + Send>>;
 
-    /// returns all spent outpoints from a provided list of outpoints at this height.
+    /// Returns all spent outpoints from a provided list 
+    /// of outpoints at this height.
     /// We also pass the `block_hash` here, to make sure the block data still matches the expected
     /// block from `get_block_data_for_range`.
     async fn detect_spent_outpoints(
@@ -42,10 +43,10 @@ pub trait BlockData {
 
     fn blkhash(&self) -> BlockHash;
 
-    /// Checks if any of the outputs in the block matches the provided list of scriptpubkeys
+    /// Checks if any of the outputs in the block matches the provided list of scriptpubkeys.
     fn check_match_outputs(&self, candidate_keys: Vec<XOnlyPublicKey>) -> anyhow::Result<bool>;
 
-    /// Check if any of the provided set in outpoints are spent in this block
+    /// Check if any of the provided set in outpoints are spent in this block.
     fn check_match_inputs(&self, owned_outpoints: &HashSet<OutPoint>) -> anyhow::Result<bool>;
 
     /// Fetch the transaction tweaks from this block.

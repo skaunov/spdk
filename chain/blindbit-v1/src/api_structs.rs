@@ -78,7 +78,7 @@ impl ForwardTxRequest {
 }
 
 #[expect(clippy::struct_excessive_bools)]
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Clone, Copy)]
 pub struct InfoResponse {
     #[serde(deserialize_with = "deserialize_network")]
     pub network: Network,
@@ -96,4 +96,33 @@ where
     let buf = String::deserialize(deserializer)?;
 
     Network::from_core_arg(&buf).map_err(serde::de::Error::custom)
+}
+
+/// <https://github.com/setavenger/blindbit-oracle/blob/master/README.md#feature-modes> expressed
+/// as ordered enumerator from original bits/flags captured by [`InfoResponse`]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)] // TODO check that it doesn't need explicit discriminants for `PartialOrd`
+pub enum TweakMode {
+    CutThrough(Amount),
+    DustFilter(Amount),
+    Basic,
+    // Only
+}
+
+impl TryFrom<&InfoResponse> for TweakMode {
+    type Error = anyhow::Error;
+    // anyhow::anyhow!("The flags are not compatible. TODO list the flags. See <https://github.com/setavenger/blindbit-oracle/blob/master/README.md#feature-modes>.");
+
+    fn try_from(value: &InfoResponse) -> Result<Self, Self::Error> {
+        anyhow::ensure!(
+            value.tweaks_full_basic || value.tweaks_full_with_dust_filter || value.tweaks_cut_through_with_dust_filter
+        );
+
+        if value.tweaks_cut_through_with_dust_filter {
+            Ok(TweakMode::CutThrough(Amount::ZERO))
+        } else if value.tweaks_full_with_dust_filter {
+            Ok(TweakMode::DustFilter(Amount::ZERO))
+        } else {
+            Ok(TweakMode::Basic)
+        }
+    }
 }
